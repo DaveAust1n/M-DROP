@@ -10,6 +10,7 @@ import { supabaseConfigured } from "./lib/supabase";
 
 type Screen = "home" | "receive" | "send";
 type DownloadItem = ReceivedImage & { url: string };
+const PUBLIC_APP_URL = "https://m-drop-eight.vercel.app/";
 
 function createRoom() {
   const bytes = new Uint8Array(16);
@@ -22,8 +23,7 @@ function formatSize(bytes: number) {
   return (bytes / 1048576).toFixed(2) + " MB";
 }
 function pairingLink(room: string) {
-  const url = new URL(window.location.href);
-  url.search = "";
+  const url = new URL(PUBLIC_APP_URL);
   url.searchParams.set("room", room);
   return url.toString();
 }

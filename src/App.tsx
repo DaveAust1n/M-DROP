@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine, ArrowLeft, Check, CheckCircle2, ChevronRight, Copy,
   File as FileIcon, LoaderCircle, Link2, MonitorSmartphone, Radio, ScanLine, Send,
-  Sparkles, Wifi, WifiOff, X
+  Wifi, WifiOff, X
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { startTransfer, type ConnectionStatus, type ReceivedFile, type TransferSession } from "./lib/transfer";
@@ -203,7 +203,7 @@ export default function App() {
       {screen === "home" && (
         <section className="home-view">
           <div className="hero-copy">
-            <div className="eyebrow"><Sparkles size={14} /> SHARE WITHOUT THE FRICTION</div>
+            <div className="eyebrow">SHARE WITHOUT THE FRICTION</div>
             <h1>Move it with<br /><span>a flick.</span></h1>
             <p className="hero-subtitle">Move files between your devices. Send almost any file type directly, without cables, apps or sign-ups.</p>
           </div>

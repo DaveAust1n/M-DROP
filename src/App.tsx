@@ -66,6 +66,36 @@ export default function App() {
     sessionRef.current = null;
   }, []);
 
+  useEffect(() => {
+    if (!window.localStorage.getItem("mdrop-home-prompt-seen")) setShowHomePrompt(true);
+    const handleInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      installPromptRef.current = event as InstallPromptEvent;
+      setCanInstall(true);
+    };
+    window.addEventListener("beforeinstallprompt", handleInstallPrompt);
+    return () => window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
+  }, []);
+
+  const dismissHomePrompt = useCallback(() => {
+    window.localStorage.setItem("mdrop-home-prompt-seen", "1");
+    setShowHomePrompt(false);
+  }, []);
+
+  const installApp = useCallback(async () => {
+    const installEvent = installPromptRef.current;
+    if (!installEvent) return;
+    await installEvent.prompt();
+    const choice = await installEvent.userChoice;
+    if (choice.outcome === "accepted") dismissHomePrompt();
+    installPromptRef.current = null;
+    setCanInstall(false);
+  }, [dismissHomePrompt]);
+
+  const isAppleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
   useEffect(() => () => {
     closeSession();
     receivedUrlRef.current.forEach((url) => URL.revokeObjectURL(url));

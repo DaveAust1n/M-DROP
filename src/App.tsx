@@ -36,15 +36,15 @@ export default function App() {
   const [status, setStatus] = useState<ConnectionStatus>("disconnected");
   const [statusText, setStatusText] = useState("Ready when you are.");
   const [error, setError] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [received, setReceived] = useState<DownloadItem | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [received, setReceived] = useState<DownloadItem[]>([]);
   const [motionEnabled, setMotionEnabled] = useState(false);
   const [progress, setProgress] = useState({ sent: 0, total: 0 });
   const sensitivity = 30;
   const [copied, setCopied] = useState(false);
   const [sending, setSending] = useState(false);
   const sessionRef = useRef<TransferSession | null>(null);
-  const receivedUrlRef = useRef<string | null>(null);
+  const receivedUrlRef = useRef<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastFlickRef = useRef(0);
   const sendingRef = useRef(false);
@@ -61,24 +61,24 @@ export default function App() {
 
   useEffect(() => () => {
     closeSession();
-    if (receivedUrlRef.current) URL.revokeObjectURL(receivedUrlRef.current);
+    receivedUrlRef.current.forEach((url) => URL.revokeObjectURL(url));
+    receivedUrlRef.current = [];
   }, [closeSession]);
 
   const connect = useCallback(async (role: "receiver" | "sender", id: string) => {
     closeSession();
     setError("");
-    setReceived(null);
+    setReceived([]);
     setProgress({ sent: 0, total: 0 });
     try {
       const next = await startTransfer(role, id, {
         onStatus,
         onProgress: (sent, total) => setProgress({ sent, total }),
         onReceived: (file: ReceivedImage) => {
-          if (receivedUrlRef.current) URL.revokeObjectURL(receivedUrlRef.current);
           const url = URL.createObjectURL(file.blob);
-          receivedUrlRef.current = url;
-          setReceived({ ...file, url });
-          setStatusText("Image received. It is ready to download.");
+          receivedUrlRef.current.push(url);
+          setReceived((items) => [...items, { ...file, url }]);
+          setStatusText("Image received. Ready to download.");
         }
       });
       sessionRef.current = next;
@@ -102,20 +102,25 @@ export default function App() {
   }, [initialRoom, connect]);
 
   const sendFile = useCallback(async () => {
-    if (!selectedFile || sendingRef.current) return;
+    if (!selectedFiles.length || sendingRef.current) return;
     setError("");
     sendingRef.current = true;
     setSending(true);
     try {
       if (!sessionRef.current) throw new Error("Still connecting. Wait for the laptop to pair.");
-      await sessionRef.current.sendFile(selectedFile);
+      for (let index = 0; index < selectedFiles.length; index += 1) {
+        setStatusText(`Sending image ${index + 1} of ${selectedFiles.length}…`);
+        setProgress({ sent: 0, total: selectedFiles[index].size });
+        await sessionRef.current.sendFile(selectedFiles[index]);
+      }
+      setStatusText(`All ${selectedFiles.length} images sent successfully.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The image could not be sent.");
+      setError(cause instanceof Error ? cause.message : "The images could not all be sent.");
     } finally {
       sendingRef.current = false;
       setSending(false);
     }
-  }, [selectedFile]);
+  }, [selectedFiles]);
 
   const enableMotion = useCallback(async () => {
     setError("");
@@ -141,7 +146,7 @@ export default function App() {
   useEffect(() => {
     if (!motionEnabled || screen !== "send") return;
     const handleMotion = (event: DeviceMotionEvent) => {
-      if (!selectedFile || sendingRef.current || !event.acceleration) return;
+      if (!selectedFiles.length || sendingRef.current || !event.acceleration) return;
       const x = event.acceleration.x || 0;
       const y = event.acceleration.y || 0;
       const z = event.acceleration.z || 0;
@@ -154,7 +159,7 @@ export default function App() {
     };
     window.addEventListener("devicemotion", handleMotion);
     return () => window.removeEventListener("devicemotion", handleMotion);
-  }, [motionEnabled, screen, selectedFile, sensitivity, sendFile]);
+  }, [motionEnabled, screen, selectedFiles, sensitivity, sendFile]);
 
   const copyLink = async () => {
     try {
@@ -170,10 +175,10 @@ export default function App() {
     setRoom("");
     setStatus("disconnected");
     setStatusText("Ready when you are.");
-    setSelectedFile(null);
-    setReceived(null);
-    if (receivedUrlRef.current) URL.revokeObjectURL(receivedUrlRef.current);
-    receivedUrlRef.current = null;
+    setSelectedFiles([]);
+    setReceived([]);
+    receivedUrlRef.current.forEach((url) => URL.revokeObjectURL(url));
+    receivedUrlRef.current = [];
     setProgress({ sent: 0, total: 0 });
     setMotionEnabled(false);
     setError("");
@@ -265,14 +270,16 @@ export default function App() {
               </div>
             </>
           )}
-          {received && (
-            <div className="received-card received-arrival">
-              <div className="received-preview"><img src={received.url} alt={received.name} /></div>
-              <div className="received-details">
-                <div className="success-label"><CheckCircle2 size={16} /> IMAGE RECEIVED</div>
-                <strong>{received.name}</strong><span>{formatSize(received.size)}</span>
-              </div>
-              <a className="download-button" href={received.url} download={received.name}><ArrowDownToLine size={17} /> Download</a>
+          {received.length > 0 && (
+            <div className="received-gallery">
+              <div className="success-label"><CheckCircle2 size={16} /> {received.length} IMAGE{received.length === 1 ? "" : "S"} RECEIVED</div>
+              {received.map((file, index) => (
+                <div className="received-card received-arrival" key={`${file.name}-${index}`}>
+                  <div className="received-preview"><img src={file.url} alt={file.name} /></div>
+                  <div className="received-details"><strong>{file.name}</strong><span>{formatSize(file.size)}</span></div>
+                  <a className="download-button" href={file.url} download={file.name}><ArrowDownToLine size={17} /> Download</a>
+                </div>
+              ))}
             </div>
           )}
         </section>
@@ -287,17 +294,22 @@ export default function App() {
             <p>Your image moves straight to the paired laptop. No upload queue, no sign-up.</p>
           </div>
           <div className="send-panel">
-            <input ref={fileInputRef} className="visually-hidden" type="file" accept="image/*" onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} />
-            {selectedFile ? (
-              <div className="selected-file">
-                <span className="selected-preview"><ImagePlus size={22} /></span>
-                <div className="selected-meta"><strong>{selectedFile.name}</strong><span>{formatSize(selectedFile.size)}</span></div>
-                <button className="icon-button" onClick={() => setSelectedFile(null)} aria-label="Remove image"><X size={17} /></button>
+            <input ref={fileInputRef} className="visually-hidden" type="file" accept="image/*" multiple onChange={(event) => { const added = Array.from(event.currentTarget.files || []); setSelectedFiles((items) => [...items, ...added]); event.currentTarget.value = ""; }} />
+            {selectedFiles.length > 0 ? (
+              <div className="selected-files-list">
+                <div className="selected-files-heading"><strong>{selectedFiles.length} image{selectedFiles.length === 1 ? "" : "s"} selected</strong><button className="text-button" onClick={() => fileInputRef.current?.click()}>Add more</button></div>
+                {selectedFiles.map((file, index) => (
+                  <div className="selected-file" key={`${file.name}-${index}`}>
+                    <span className="selected-preview"><ImagePlus size={22} /></span>
+                    <div className="selected-meta"><strong>{file.name}</strong><span>{formatSize(file.size)}</span></div>
+                    <button className="icon-button" onClick={() => setSelectedFiles((items) => items.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${file.name}`}><X size={17} /></button>
+                  </div>
+                ))}
               </div>
             ) : (
               <button className="file-picker" onClick={() => fileInputRef.current?.click()}>
                 <span className="picker-icon"><ImagePlus size={24} /></span>
-                <strong>Choose an image</strong><span>JPG, PNG, WEBP and other image formats</span>
+                <strong>Choose images</strong><span>Select multiple JPG, PNG, WEBP or other image files</span>
               </button>
             )}
             <div className={"connection-line " + (connected ? "online" : "")}>
@@ -311,15 +323,15 @@ export default function App() {
             </div>
             {progress.total > 0 && (
               <div className="progress-wrap">
-                <div className="progress-label"><span>Transferring image</span><span>{Math.round(percentage)}%</span></div>
+                <div className="progress-label"><span>Transferring image batch</span><span>{Math.round(percentage)}%</span></div>
                 <div className="progress-track"><span style={{ width: percentage + "%" }} /></div>
               </div>
             )}
-            <button className="send-button" disabled={!selectedFile || !connected || sending} onClick={() => void sendFile()}>
+            <button className="send-button" disabled={!selectedFiles.length || !connected || sending} onClick={() => void sendFile()}>
               {sending ? <LoaderCircle className="spin" size={18} /> : <Send size={17} />}
-              {sending ? "Sending image…" : "Send image"}
+              {sending ? "Sending images…" : `Send ${selectedFiles.length || "images"}`}
             </button>
-            <p className="manual-hint">You can always use the button if motion access is unavailable.</p>
+            <p className="manual-hint">A flick sends the whole selected batch. You can also send it with the button.</p>
           </div>
         </section>
       )}

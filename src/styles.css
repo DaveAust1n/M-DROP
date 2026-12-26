@@ -41,3 +41,13 @@ h1,h2{font-family:'Manrope',sans-serif;letter-spacing:-3.4px;color:var(--ink)}h1
 @keyframes receiver-arrive{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes photo-reveal{from{opacity:0;transform:scale(.97);filter:blur(5px)}to{opacity:1;transform:scale(1);filter:blur(0)}}
 @media(max-width:720px){.receiver-workspace.receiver-connected{min-height:calc(100vh - 125px)}.receiver-workspace .received-arrival{padding:12px}.receiver-workspace .received-preview{height:48vh}.receiver-workspace .download-button{align-self:stretch;justify-content:center}}
+
+/* Multi-image batch transfer */
+.selected-files-list{display:flex;flex-direction:column;gap:10px;width:100%}
+.selected-files-heading{display:flex;align-items:center;justify-content:space-between;padding:0 2px;color:var(--ink);font-size:14px}
+.text-button{border:0;background:transparent;color:var(--blue);font-weight:700;padding:6px 2px}
+.selected-files-list .selected-file{width:100%}
+.received-gallery{width:min(100%,720px);margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.received-gallery>.success-label{justify-content:center;margin-bottom:4px}
+.received-gallery .received-card{width:100%}
+@media(max-width:600px){.received-gallery .received-card{flex-wrap:wrap}.received-gallery .download-button{width:100%;justify-content:center}.selected-files-heading{font-size:13px}}

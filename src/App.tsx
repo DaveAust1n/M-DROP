@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine, ArrowLeft, Check, CheckCircle2, ChevronRight, Copy,
-  File as FileIcon, ImagePlus, Laptop, LoaderCircle, Link2, Radio, ScanLine, Send,
-  Smartphone, Sparkles, Wifi, WifiOff, X
+  File as FileIcon, LoaderCircle, Link2, MonitorSmartphone, Radio, ScanLine, Send,
+  Sparkles, Wifi, WifiOff, X
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { startTransfer, type ConnectionStatus, type ReceivedFile, type TransferSession } from "./lib/transfer";
@@ -209,13 +209,13 @@ export default function App() {
           </div>
           <div className="choice-grid">
             <button className="choice-card" onClick={startReceiving}>
-              <span className="choice-icon"><Laptop size={25} /></span>
+              <span className="choice-icon"><MonitorSmartphone size={25} /></span>
               <span className="choice-title">Receive on this device</span>
               <span className="choice-description">Show a pairing QR code on this device.</span>
               <span className="choice-action">Show pairing QR <ChevronRight size={17} /></span>
             </button>
             <button className="choice-card send-card" onClick={() => setError("To send from this device, open the pairing link on the receiving device.")}>
-              <span className="choice-icon"><Smartphone size={25} /></span>
+              <span className="choice-icon"><Send size={25} /></span>
               <span className="choice-title">Send from this device</span>
               <span className="choice-description">Scan the QR code displayed on the receiving device.</span>
               <span className="choice-action">Choose files <ChevronRight size={17} /></span>
@@ -241,7 +241,7 @@ export default function App() {
             <>
               <button className="back-link" onClick={goHome}><ArrowLeft size={16} /> Back</button>
               <div className="workspace-heading">
-                <div className="eyebrow"><Laptop size={14} /> RECEIVING DEVICE</div>
+                <div className="eyebrow"><MonitorSmartphone size={14} /> RECEIVING DEVICE</div>
                 <h2>This device is<br /><span>ready to receive.</span></h2>
                 <p>Scan this code with the other device to pair it here.</p>
               </div>
@@ -289,7 +289,7 @@ export default function App() {
         <section className="workspace send-workspace">
           <button className="back-link" onClick={goHome}><ArrowLeft size={16} /> Back</button>
           <div className="workspace-heading">
-            <div className="eyebrow"><Smartphone size={14} /> SENDING DEVICE</div>
+            <div className="eyebrow"><Send size={14} /> SENDING DEVICE</div>
             <h2>Pick your files.<br /><span>Give it a flick.</span></h2>
             <p>Your files move straight to the paired device. No upload queue, no sign-up.</p>
           </div>
@@ -308,7 +308,7 @@ export default function App() {
               </div>
             ) : (
               <button className="file-picker" onClick={() => fileInputRef.current?.click()}>
-                <span className="picker-icon"><ImagePlus size={24} /></span>
+                <span className="picker-icon"><FileIcon size={24} /></span>
                 <strong>Choose files</strong><span>Select any file type. You can choose multiple files.</span>
               </button>
             )}

@@ -40,7 +40,7 @@ export default function App() {
   const [received, setReceived] = useState<DownloadItem | null>(null);
   const [motionEnabled, setMotionEnabled] = useState(false);
   const [progress, setProgress] = useState({ sent: 0, total: 0 });
-  const [sensitivity, setSensitivity] = useState(22);
+  const sensitivity = 30;
   const [copied, setCopied] = useState(false);
   const [sending, setSending] = useState(false);
   const sessionRef = useRef<TransferSession | null>(null);
@@ -231,38 +231,42 @@ export default function App() {
       )}
 
       {screen === "receive" && (
-        <section className="workspace">
-          <button className="back-link" onClick={goHome}><ArrowLeft size={16} /> Back</button>
-          <div className="workspace-heading">
-            <div className="eyebrow"><Laptop size={14} /> RECEIVING DEVICE</div>
-            <h2>Your laptop is<br /><span>ready to receive.</span></h2>
-            <p>Scan this code with your phone camera to pair it with this laptop.</p>
-          </div>
-          <div className="pair-layout">
-            <div className="qr-card">
-              <div className="qr-frame"><QRCodeSVG value={pairingLink(room)} size={224} level="H" includeMargin /></div>
-              <div className="qr-caption"><ScanLine size={16} /> Scan with your phone camera</div>
-              <button className="copy-link-button" onClick={copyLink}>
-                {copied ? <Check size={16} /> : <Copy size={16} />}
-                {copied ? "Copied pairing link" : "Copy pairing link"}
-              </button>
-            </div>
-            <div className="pair-info">
-              <div className="status-card">
-                <StatusIcon status={status} />
-                <div><strong>{statusLabel(status)}</strong><p>{statusText}</p></div>
-                {status === "connecting" && <LoaderCircle className="spin" size={17} />}
+        <section className={`workspace receiver-workspace ${connected ? "receiver-connected" : ""}`}>
+          {!connected && !received && (
+            <>
+              <button className="back-link" onClick={goHome}><ArrowLeft size={16} /> Back</button>
+              <div className="workspace-heading">
+                <div className="eyebrow"><Laptop size={14} /> RECEIVING DEVICE</div>
+                <h2>Your laptop is<br /><span>ready to receive.</span></h2>
+                <p>Scan this code with your phone camera to pair it with this laptop.</p>
               </div>
-              <div className="how-card">
-                <span className="step-number">01</span><p>Open your camera on your phone.</p>
-                <span className="step-number">02</span><p>Scan the QR code and choose an image.</p>
-                <span className="step-number">03</span><p>Flick your phone or tap Send.</p>
+              <div className="pair-layout">
+                <div className="qr-card">
+                  <div className="qr-frame"><QRCodeSVG value={pairingLink(room)} size={224} level="H" includeMargin /></div>
+                  <div className="qr-caption"><ScanLine size={16} /> Scan with your phone camera</div>
+                  <button className="copy-link-button" onClick={copyLink}>
+                    {copied ? <Check size={16} /> : <Copy size={16} />}
+                    {copied ? "Copied pairing link" : "Copy pairing link"}
+                  </button>
+                </div>
+                <div className="pair-info">
+                  <div className="status-card">
+                    <StatusIcon status={status} />
+                    <div><strong>{statusLabel(status)}</strong><p>{statusText}</p></div>
+                    {status === "connecting" && <LoaderCircle className="spin" size={17} />}
+                  </div>
+                  <div className="how-card">
+                    <span className="step-number">01</span><p>Open your camera on your phone.</p>
+                    <span className="step-number">02</span><p>Scan the QR code and choose an image.</p>
+                    <span className="step-number">03</span><p>Flick your phone or tap Send.</p>
+                  </div>
+                  <div className="secure-note"><i className="privacy-dot" /> Image bytes travel directly between devices.</div>
+                </div>
               </div>
-              <div className="secure-note"><i className="privacy-dot" /> Image bytes travel directly between devices.</div>
-            </div>
-          </div>
+            </>
+          )}
           {received && (
-            <div className="received-card">
+            <div className="received-card received-arrival">
               <div className="received-preview"><img src={received.url} alt={received.name} /></div>
               <div className="received-details">
                 <div className="success-label"><CheckCircle2 size={16} /> IMAGE RECEIVED</div>
@@ -304,11 +308,6 @@ export default function App() {
               <button className={"motion-toggle " + (motionEnabled ? "enabled" : "")} onClick={enableMotion} disabled={motionEnabled}>
                 {motionEnabled ? <><Check size={15} /> Active</> : "Enable"}
               </button>
-            </div>
-            <div className="sensitivity-control">
-              <label htmlFor="sensitivity">Flick sensitivity</label>
-              <input id="sensitivity" type="range" min="12" max="35" value={sensitivity} onChange={(event) => setSensitivity(Number(event.target.value))} />
-              <span>{sensitivity}</span>
             </div>
             {progress.total > 0 && (
               <div className="progress-wrap">

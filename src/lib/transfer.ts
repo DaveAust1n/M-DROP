@@ -3,11 +3,11 @@ import { supabase, supabaseConfigured } from "./supabase";
 
 export type TransferRole = "receiver" | "sender";
 export type ConnectionStatus = "connecting" | "waiting" | "connected" | "disconnected" | "error";
-export type ReceivedImage = { blob: Blob; name: string; type: string; size: number };
+export type ReceivedFile = { blob: Blob; name: string; type: string; size: number };
 type Handlers = {
   onStatus: (status: ConnectionStatus, message?: string) => void;
   onProgress?: (sent: number, total: number) => void;
-  onReceived?: (file: ReceivedImage) => void;
+  onReceived?: (file: ReceivedFile) => void;
 };
 type Signal =
   | { type: "ready" }
@@ -72,7 +72,7 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.type === "file-start") {
           incoming = {
-            name: message.name || "received-image",
+            name: message.name || "received-file",
             type: message.mime || "application/octet-stream",
             size: Number(message.size) || 0,
             chunks: [],
@@ -107,7 +107,7 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
     try {
       if (message.type === "ready" && role === "receiver" && !offerStarted) {
         offerStarted = true;
-        handlers.onStatus("waiting", "Phone detected. Pairing devices…");
+        handlers.onStatus("waiting", "Other device detected. Pairing devices…");
         const offer = await peer.createOffer();
         await peer.setLocalDescription(offer);
         await signal({ type: "offer", description: offer });
@@ -144,7 +144,7 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
     if (peer.connectionState === "disconnected") handlers.onStatus("disconnected", "Connection interrupted. Keep both devices online.");
   };
 
-  if (role === "receiver") attachDataChannel(peer.createDataChannel("mdrop-image", { ordered: true }));
+  if (role === "receiver") attachDataChannel(peer.createDataChannel("mdrop-files", { ordered: true }));
   else peer.ondatachannel = (event) => attachDataChannel(event.channel);
 
   handlers.onStatus("connecting", "Connecting to the pairing service…");
@@ -164,7 +164,7 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
   if (role === "receiver") {
     handlers.onStatus("waiting", "Waiting for your phone to connect…");
   } else {
-    handlers.onStatus("waiting", "Laptop found. Starting secure pairing…");
+    handlers.onStatus("waiting", "Other device found. Starting secure pairing…");
     void signal({ type: "ready" });
     readyTimer = window.setInterval(() => void signal({ type: "ready" }), 1000);
   }
@@ -184,7 +184,7 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
     async sendFile(file: File) {
       const dc = dataChannel;
       if (!dc || dc.readyState !== "open") throw new Error("The laptop is not connected yet.");
-      if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
+      
       dc.send(JSON.stringify({ type: "file-start", name: file.name, mime: file.type, size: file.size }));
       let sent = 0;
       while (sent < file.size) {
@@ -195,7 +195,7 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
         handlers.onProgress?.(sent, file.size);
       }
       dc.send(JSON.stringify({ type: "file-end" }));
-      handlers.onStatus("connected", "Image sent successfully.");
+      handlers.onStatus("connected", "File sent successfully.");
     },
     close() {
       closed = true;

@@ -10,7 +10,11 @@ import { supabaseConfigured } from "./lib/supabase";
 
 type Screen = "home" | "receive" | "send";
 type DownloadItem = ReceivedFile & { url: string };
-const PUBLIC_APP_URL = "https://m-drop-eight.vercel.app/";
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+};
+const PUBLIC_APP_URL = "https://mdropapp.vercel.app/";
 
 function createRoom() {
   const bytes = new Uint8Array(16);
@@ -42,6 +46,9 @@ export default function App() {
   const [progress, setProgress] = useState({ sent: 0, total: 0 });
   const sensitivity = 30;
   const [copied, setCopied] = useState(false);
+  const [showHomePrompt, setShowHomePrompt] = useState(false);
+  const [canInstall, setCanInstall] = useState(false);
+  const installPromptRef = useRef<InstallPromptEvent | null>(null);
   const [sending, setSending] = useState(false);
   const sessionRef = useRef<TransferSession | null>(null);
   const receivedUrlRef = useRef<string[]>([]);
@@ -199,6 +206,26 @@ export default function App() {
           <span className="version-pill">BETA</span>
         </div>
       </header>
+
+      {showHomePrompt && !isStandalone && (
+        <div className="install-overlay" role="dialog" aria-modal="true" aria-labelledby="install-title">
+          <div className="install-card">
+            <button className="install-close" onClick={dismissHomePrompt} aria-label="Close"><X size={18} /></button>
+            <div className="install-mark"><span className="brand-mark"><span /></span></div>
+            <div className="eyebrow">ONE TAP AWAY</div>
+            <h2 id="install-title">Keep M-DROP<br /><span>on your Home Screen.</span></h2>
+            <p>Install M-DROP for quicker access whenever you need to move files between devices.</p>
+            {canInstall ? (
+              <button className="install-action" onClick={() => void installApp()}> <ArrowDownToLine size={17} /> Add to Home Screen</button>
+            ) : isAppleMobile ? (
+              <div className="install-steps"><strong>On iPhone or iPad</strong><span>1. Tap the Share button in Safari.</span><span>2. Select “Add to Home Screen”.</span><span>3. Tap “Add” to finish.</span></div>
+            ) : (
+              <div className="install-steps"><strong>Install from your browser</strong><span>Open the browser menu and choose “Install app” or “Add to Home Screen”.</span></div>
+            )}
+            <button className="install-later" onClick={dismissHomePrompt}>Maybe later</button>
+          </div>
+        </div>
+      )}
 
       {screen === "home" && (
         <section className="home-view">

@@ -10,6 +10,7 @@ type Handlers = {
   onReceived?: (file: ReceivedImage) => void;
 };
 type Signal =
+  | { type: "ready" }
   | { type: "offer" | "answer"; description: RTCSessionDescriptionInit }
   | { type: "ice"; candidate: RTCIceCandidateInit };
 export type TransferSession = { sendFile: (file: File) => Promise<void>; close: () => void };
@@ -32,6 +33,9 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
   let dataChannel: RTCDataChannel | null = null;
   let closed = false;
   let remoteReady = false;
+  let offerStarted = false;
+  let answerStarted = false;
+  let readyTimer = 0;
   const pendingIce: RTCIceCandidateInit[] = [];
   let incoming: { name: string; type: string; size: number; chunks: ArrayBuffer[]; received: number } | null = null;
 
@@ -101,7 +105,15 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
     if (!payload || payload.from === role || !payload.message) return;
     const message = payload.message as Signal;
     try {
-      if (message.type === "offer" && role === "sender") {
+      if (message.type === "ready" && role === "receiver" && !offerStarted) {
+        offerStarted = true;
+        handlers.onStatus("waiting", "Phone detected. Pairing devices…");
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
+        await signal({ type: "offer", description: offer });
+      } else if (message.type === "offer" && role === "sender" && !answerStarted) {
+        answerStarted = true;
+        window.clearInterval(readyTimer);
         await peer.setRemoteDescription(message.description);
         remoteReady = true;
         await drainIce();
@@ -151,11 +163,10 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
 
   if (role === "receiver") {
     handlers.onStatus("waiting", "Waiting for your phone to connect…");
-    const offer = await peer.createOffer();
-    await peer.setLocalDescription(offer);
-    await signal({ type: "offer", description: offer });
   } else {
-    handlers.onStatus("waiting", "Waiting for the laptop to start pairing…");
+    handlers.onStatus("waiting", "Laptop found. Starting secure pairing…");
+    void signal({ type: "ready" });
+    readyTimer = window.setInterval(() => void signal({ type: "ready" }), 1000);
   }
 
   const waitForBuffer = async (dc: RTCDataChannel) => {
@@ -188,6 +199,7 @@ export async function startTransfer(role: TransferRole, room: string, handlers: 
     },
     close() {
       closed = true;
+      window.clearInterval(readyTimer);
       try {
         dataChannel?.close();
         peer.close();

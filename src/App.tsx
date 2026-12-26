@@ -44,6 +44,7 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [sending, setSending] = useState(false);
   const sessionRef = useRef<TransferSession | null>(null);
+  const receivedUrlRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastFlickRef = useRef(0);
   const sendingRef = useRef(false);
@@ -60,8 +61,8 @@ export default function App() {
 
   useEffect(() => () => {
     closeSession();
-    if (received?.url) URL.revokeObjectURL(received.url);
-  }, [closeSession, received?.url]);
+    if (receivedUrlRef.current) URL.revokeObjectURL(receivedUrlRef.current);
+  }, [closeSession]);
 
   const connect = useCallback(async (role: "receiver" | "sender", id: string) => {
     closeSession();
@@ -73,7 +74,9 @@ export default function App() {
         onStatus,
         onProgress: (sent, total) => setProgress({ sent, total }),
         onReceived: (file: ReceivedImage) => {
+          if (receivedUrlRef.current) URL.revokeObjectURL(receivedUrlRef.current);
           const url = URL.createObjectURL(file.blob);
+          receivedUrlRef.current = url;
           setReceived({ ...file, url });
           setStatusText("Image received. It is ready to download.");
         }
@@ -169,6 +172,8 @@ export default function App() {
     setStatusText("Ready when you are.");
     setSelectedFile(null);
     setReceived(null);
+    if (receivedUrlRef.current) URL.revokeObjectURL(receivedUrlRef.current);
+    receivedUrlRef.current = null;
     setProgress({ sent: 0, total: 0 });
     setMotionEnabled(false);
     setError("");

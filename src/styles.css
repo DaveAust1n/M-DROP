@@ -34,3 +34,25 @@
 @media(max-width:760px){.sender-throw-card{width:clamp(78px,23vw,108px);border-radius:14px;padding:6px}.sender-throw-preview{border-radius:9px}.sender-throw-name{font-size:7px}.receiver-workspace .received-arrival{animation-name:receiver-flight-in;animation-duration:.76s;padding:12px}.receiver-workspace .received-arrival:before{animation-duration:.8s}}
 @media(max-width:420px){.sender-throw-card{width:82px}.receiver-workspace .received-arrival{border-radius:18px}.receiver-workspace .received-preview{height:40vh}}
 @media(prefers-reduced-motion:reduce){.sender-throw-card,.receiver-workspace .received-arrival,.receiver-workspace .received-arrival:before{animation:none!important;filter:none!important}}
+
+/* QR scanner view */
+.scan-workspace{max-width:620px}
+.scanner-card{width:min(100%,470px);margin:28px auto 0;padding:18px;background:#f0eee8;border:1px solid #e4e1d9;border-radius:24px;box-shadow:0 16px 45px #17213b0d}
+.scanner-view{position:relative;overflow:hidden;border-radius:17px;background:#101827;min-height:280px;aspect-ratio:1/1}
+#mdrop-qr-reader{width:100%;height:100%;border:0!important}
+#mdrop-qr-reader video{width:100%!important;height:100%!important;object-fit:cover!important;border:0!important}
+#mdrop-qr-reader img,#mdrop-qr-reader__dashboard_section_csr button{display:none!important}
+#mdrop-qr-reader__scan_region{min-height:100%!important}
+#mdrop-qr-reader__scan_region img{display:none!important}
+#mdrop-qr-reader__dashboard{display:none!important}
+#mdrop-qr-reader__status_span{display:none!important}
+.scanner-corner{position:absolute;width:35px;height:35px;border-color:#fff;border-style:solid;pointer-events:none;z-index:2}
+.scanner-corner-tl{top:18%;left:18%;border-width:3px 0 0 3px;border-radius:9px 0 0}
+.scanner-corner-tr{top:18%;right:18%;border-width:3px 3px 0 0;border-radius:0 9px 0 0}
+.scanner-corner-bl{bottom:18%;left:18%;border-width:0 0 3px 3px;border-radius:0 0 0 9px}
+.scanner-corner-br{bottom:18%;right:18%;border-width:0 3px 3px 0;border-radius:0 0 9px}
+.scanner-help{display:flex;align-items:center;gap:10px;color:#596579;font-size:11px;line-height:1.5;padding:17px 4px 4px}
+.scanner-help svg{color:var(--blue);flex:0 0 auto}
+.scanner-permission{text-align:center;color:#8a919d;font-size:9px;line-height:1.5;margin:11px 0 1px}
+@media(max-width:760px){.scanner-card{margin-top:22px;padding:13px;border-radius:20px}.scanner-view{min-height:240px}}
+@media(max-width:420px){.scanner-card{padding:10px}.scanner-view{min-height:220px;border-radius:14px}}

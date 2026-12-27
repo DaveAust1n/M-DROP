@@ -50,6 +50,9 @@ export default function App() {
   const [canInstall, setCanInstall] = useState(false);
   const installPromptRef = useRef<InstallPromptEvent | null>(null);
   const [sending, setSending] = useState(false);
+  const [throwingFile, setThrowingFile] = useState<{ url: string; type: string; name: string; count: number; x: number; y: number } | null>(null);
+  const throwTimerRef = useRef<number | null>(null);
+  const throwObjectUrlRef = useRef<string | null>(null);
   const sessionRef = useRef<TransferSession | null>(null);
   const receivedUrlRef = useRef<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -100,6 +103,8 @@ export default function App() {
     closeSession();
     receivedUrlRef.current.forEach((url) => URL.revokeObjectURL(url));
     receivedUrlRef.current = [];
+    if (throwTimerRef.current !== null) window.clearTimeout(throwTimerRef.current);
+    if (throwObjectUrlRef.current) URL.revokeObjectURL(throwObjectUrlRef.current);
   }, [closeSession]);
 
   const connect = useCallback(async (role: "receiver" | "sender", id: string) => {
@@ -145,6 +150,26 @@ export default function App() {
     setSending(true);
     try {
       if (!sessionRef.current) throw new Error("Still connecting. Wait for the laptop to pair.");
+      if (throwTimerRef.current !== null) window.clearTimeout(throwTimerRef.current);
+      if (throwObjectUrlRef.current) URL.revokeObjectURL(throwObjectUrlRef.current);
+      const firstFile = selectedFiles[0];
+      const panel = document.querySelector(".send-panel")?.getBoundingClientRect();
+      const previewUrl = firstFile.type.startsWith("image/") ? URL.createObjectURL(firstFile) : "";
+      throwObjectUrlRef.current = previewUrl || null;
+      setThrowingFile({
+        url: previewUrl,
+        type: firstFile.type,
+        name: firstFile.name,
+        count: selectedFiles.length,
+        x: panel ? panel.left + panel.width / 2 : window.innerWidth / 2,
+        y: panel ? panel.top + panel.height / 2 : window.innerHeight * 0.7
+      });
+      throwTimerRef.current = window.setTimeout(() => {
+        setThrowingFile(null);
+        if (throwObjectUrlRef.current) URL.revokeObjectURL(throwObjectUrlRef.current);
+        throwObjectUrlRef.current = null;
+        throwTimerRef.current = null;
+      }, 900);
       for (let index = 0; index < selectedFiles.length; index += 1) {
         setStatusText(`Sending file ${index + 1} of ${selectedFiles.length}…`);
         setProgress({ sent: 0, total: selectedFiles[index].size });
@@ -393,6 +418,20 @@ export default function App() {
         </section>
       )}
 
+      {throwingFile && (
+        <div className="sender-throw-layer" aria-hidden="true">
+          <div
+            className="sender-throw-card"
+            style={{ left: throwingFile.x, top: throwingFile.y }}
+          >
+            <div className="sender-throw-preview">
+              {throwingFile.url ? <img src={throwingFile.url} alt="" /> : <FileIcon size={34} />}
+            </div>
+            <span className="sender-throw-name">{throwingFile.name}</span>
+            {throwingFile.count > 1 && <span className="sender-throw-count">+{throwingFile.count - 1}</span>}
+          </div>
+        </div>
+      )}
       {error && <div className="toast-error" role="alert"><span>{error}</span><button onClick={() => setError("")} aria-label="Dismiss"><X size={16} /></button></div>}
       <footer className="footer"><span>© {new Date().getFullYear()} M-DROP</span><span>Made for moving things.</span></footer>
     </main>

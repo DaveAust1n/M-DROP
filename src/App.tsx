@@ -5,10 +5,11 @@ import {
   Wifi, WifiOff, X
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { Html5Qrcode } from "html5-qrcode";
 import { startTransfer, type ConnectionStatus, type ReceivedFile, type TransferSession } from "./lib/transfer";
 import { supabaseConfigured } from "./lib/supabase";
 
-type Screen = "home" | "receive" | "send";
+type Screen = "home" | "receive" | "send" | "scan";
 type DownloadItem = ReceivedFile & { url: string };
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -58,6 +59,7 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastFlickRef = useRef(0);
   const sendingRef = useRef(false);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
 
   const onStatus = useCallback((next: ConnectionStatus, message?: string) => {
     setStatus(next);
@@ -139,9 +141,31 @@ export default function App() {
     void connect("receiver", id);
   }, [connect]);
 
+  useEffect(() => { if (initialRoom) void connect("sender", initialRoom); }, [initialRoom, connect]);
+  const startScanning = useCallback(() => { setError(""); setScreen("scan"); }, []);
   useEffect(() => {
-    if (initialRoom) void connect("sender", initialRoom);
-  }, [initialRoom, connect]);
+    if (screen !== "scan") return;
+    let cancelled = false;
+    let handled = false;
+    const scanner = new Html5Qrcode("mdrop-qr-reader", { verbose: false });
+    scannerRef.current = scanner;
+    void scanner.start({ facingMode: "environment" }, { fps: 12, qrbox: { width: 240, height: 240 }, aspectRatio: 1 }, async (decodedText) => {
+      if (handled) return;
+      let id = "";
+      try { id = new URL(decodedText).searchParams.get("room") || ""; } catch { id = decodedText.trim(); }
+      if (!/^[a-f0-9]{32}$/i.test(id)) { setError("That QR code is not a valid M-DROP pairing code."); return; }
+      handled = true;
+      try { await scanner.stop(); scanner.clear(); } catch { /* scanner is already stopping */ }
+      if (cancelled) return;
+      scannerRef.current = null;
+      setRoom(id); setSelectedFiles([]); setScreen("send");
+      window.history.replaceState({}, "", window.location.pathname + "?room=" + encodeURIComponent(id));
+      void connect("sender", id);
+    }, () => undefined).catch((cause) => {
+      if (!cancelled) setError(cause instanceof Error && /NotAllowed|Permission/i.test(cause.message) ? "Allow camera access in your browser to scan the QR code." : "Could not start the camera. Check browser camera permissions and try again.");
+    });
+    return () => { cancelled = true; if (scannerRef.current === scanner) scannerRef.current = null; void scanner.stop().catch(() => undefined).finally(() => { try { scanner.clear(); } catch { /* already cleared */ } }); };
+  }, [screen, connect]);
 
   const sendFile = useCallback(async () => {
     if (!selectedFiles.length || sendingRef.current) return;
@@ -296,11 +320,11 @@ export default function App() {
               <span className="choice-description">Show a pairing QR code on this device.</span>
               <span className="choice-action">Show pairing QR <ChevronRight size={17} /></span>
             </button>
-            <button className="choice-card send-card" onClick={() => setError("To send from this device, open the pairing link on the receiving device.")}>
+            <button className="choice-card send-card" onClick={startScanning}>
               <span className="choice-icon"><Send size={25} /></span>
               <span className="choice-title">Send from this device</span>
               <span className="choice-description">Scan the QR code displayed on the receiving device.</span>
-              <span className="choice-action">Choose files <ChevronRight size={17} /></span>
+              <span className="choice-action">Scan QR code <ChevronRight size={17} /></span>
             </button>
           </div>
           {!supabaseConfigured && (
@@ -313,6 +337,22 @@ export default function App() {
             <span><Wifi size={15} /> Browser to browser</span>
             <span><Radio size={15} /> Flick to send</span>
             <span><Link2 size={15} /> No account needed</span>
+          </div>
+        </section>
+      )}
+
+      {screen === "scan" && (
+        <section className="workspace scan-workspace">
+          <button className="back-link" onClick={goHome}><ArrowLeft size={16} /> Back</button>
+          <div className="workspace-heading">
+            <div className="eyebrow"><ScanLine size={14} /> SENDER PAIRING</div>
+            <h2>Scan to<br /><span>connect.</span></h2>
+            <p>Point your camera at the QR code shown on the receiving device.</p>
+          </div>
+          <div className="scanner-card">
+            <div className="scanner-view"><div id="mdrop-qr-reader" /><div className="scanner-corner scanner-corner-tl" /><div className="scanner-corner scanner-corner-tr" /><div className="scanner-corner scanner-corner-bl" /><div className="scanner-corner scanner-corner-br" /></div>
+            <div className="scanner-help"><ScanLine size={17} /><span>Keep the QR code inside the frame. Pairing starts automatically.</span></div>
+            <p className="scanner-permission">Camera access is used only to read the pairing QR code.</p>
           </div>
         </section>
       )}
